@@ -1,0 +1,163 @@
+openapi: 3.0.3
+info:
+  title: Debit Card Service API
+  description: Debit card issuance, purchases, movements and overdue-debt blocking.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8086/api/v1
+tags:
+  - name: debit-cards
+  - name: catalogs
+paths:
+  /debit-cards:
+    post:
+      tags: [debit-cards]
+      operationId: createDebitCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DebitCardRequest'
+      responses:
+        '201':
+          description: Card created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebitCardResponse'
+  /debit-cards/{id}:
+    get:
+      tags: [debit-cards]
+      operationId: getDebitCard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Card found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebitCardResponse'
+  /debit-cards/customer/{customerId}:
+    get:
+      tags: [debit-cards]
+      operationId: getDebitCardsByCustomer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Customer cards
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DebitCardResponse'
+  /debit-cards/{id}/purchase:
+    post:
+      tags: [debit-cards]
+      operationId: purchase
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchaseRequest'
+      responses:
+        '200':
+          description: Purchase registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardMovementResponse'
+  /debit-cards/{id}/movements:
+    get:
+      tags: [debit-cards]
+      operationId: getMovements
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Last card movements
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardMovementResponse'
+  /debit-cards/{id}/block:
+    patch:
+      tags: [debit-cards]
+      operationId: blockDebitCard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string}
+      responses:
+        '200':
+          description: Card blocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DebitCardResponse'
+  /catalogs/statuses:
+    get:
+      tags: [catalogs]
+      operationId: getStatuses
+      responses:
+        '200':
+          description: Cached debit-card statuses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+components:
+  schemas:
+    DebitCardRequest:
+      type: object
+      required: [customerId, accountId, holderName]
+      properties:
+        customerId: {type: string}
+        accountId: {type: string}
+        holderName: {type: string}
+    PurchaseRequest:
+      type: object
+      required: [amount, merchant]
+      properties:
+        amount: {type: number, format: double, minimum: 0.01}
+        merchant: {type: string}
+    DebitCardResponse:
+      type: object
+      properties:
+        id: {type: string}
+        customerId: {type: string}
+        accountId: {type: string}
+        cardNumber: {type: string}
+        holderName: {type: string}
+        status: {type: string}
+    CardMovementResponse:
+      type: object
+      properties:
+        id: {type: string}
+        cardId: {type: string}
+        amount: {type: number, format: double}
+        merchant: {type: string}
+        occurredAt: {type: string, format: date-time}
