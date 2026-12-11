@@ -77,8 +77,9 @@ public class DebitCardController {
 	}
 
 	private CardMovementResponse toMovement(CardMovement movement) {
-		return new CardMovementResponse(movement.id(), movement.cardId(), movement.amount(),
-				movement.merchant(), movement.occurredAt());
+		return new CardMovementResponse(movement.id(), movement.cardId(), movement.accountId(),
+				movement.customerId(), movement.amount(), movement.merchant(),
+				movement.status().name(), movement.rejectionReason(), movement.occurredAt());
 	}
 
 	public record DebitCardRequest(String customerId, String accountId, String holderName) {
@@ -93,6 +94,7 @@ public class DebitCardController {
 	}
 
 	public record CardMovementResponse(
-			String id, String cardId, BigDecimal amount, String merchant, Instant occurredAt) {
+			String id, String cardId, String accountId, String customerId, BigDecimal amount,
+			String merchant, String status, String rejectionReason, Instant occurredAt) {
 	}
 }
