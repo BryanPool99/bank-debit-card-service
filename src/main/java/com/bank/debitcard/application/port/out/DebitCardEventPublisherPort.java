@@ -1,6 +1,7 @@
 package com.bank.debitcard.application.port.out;
 
 import com.bank.debitcard.domain.CardMovement;
+import io.reactivex.rxjava3.core.Completable;
 
 /**
  * Publishes debit-card events consumed by other microservices.
@@ -12,5 +13,5 @@ public interface DebitCardEventPublisherPort {
 	 *
 	 * @param movement pending movement
 	 */
-	void publishPurchase(CardMovement movement);
+	Completable publishPurchase(CardMovement movement);
 }

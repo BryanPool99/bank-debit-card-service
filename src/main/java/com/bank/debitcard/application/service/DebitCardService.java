@@ -152,7 +152,8 @@ public class DebitCardService implements DebitCardUseCase {
 		}
 		if ("CLEARED".equalsIgnoreCase(status)) {
 			return overdueDebtProjectionPort.clearOverdue(customerId, creditId)
-					.andThen(updateCustomerCards(customerId, false))
+					.andThen(overdueDebtProjectionPort.isOverdue(customerId)
+							.flatMapCompletable(overdue -> updateCustomerCards(customerId, overdue)))
 					.doOnComplete(() -> log.info("Cleared overdue credit {} for customer {}", creditId, customerId));
 		}
 		return Completable.error(new DebitCardRuleViolationException(
@@ -229,7 +230,8 @@ public class DebitCardService implements DebitCardUseCase {
 	 */
 	private Completable validateProjectedBalance(DebitCard card, BigDecimal amount) {
 		return accountBalanceProjectionPort.findBalance(card.accountId())
-				.onErrorComplete()
+				.switchIfEmpty(Maybe.error(new DebitCardRuleViolationException(
+						"Account balance projection is not available")))
 				.flatMapCompletable(balance -> balance.compareTo(amount) < 0
 						? Completable.error(new DebitCardRuleViolationException("Insufficient funds"))
 						: Completable.complete());
@@ -247,10 +249,8 @@ public class DebitCardService implements DebitCardUseCase {
 		CardMovement movement = new CardMovement(UUID.randomUUID().toString(), card.id(), card.accountId(),
 				card.customerId(), amount, merchant, CardMovementStatus.PENDING, null, Instant.now());
 		return persistencePort.save(card.withMovement(movement))
-				.map(saved -> {
-					eventPublisherPort.publishPurchase(movement);
-					return movement;
-				});
+				.flatMap(saved -> eventPublisherPort.publishPurchase(movement)
+						.andThen(Single.just(movement)));
 	}
 
 	/**

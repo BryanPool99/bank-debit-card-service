@@ -43,6 +43,7 @@ public class OverdueDebtConsumer {
 					.blockingAwait();
 		} catch (Exception exception) {
 			log.error("Could not process overdue-debt event: {}", payload, exception);
+			throw new IllegalStateException("Could not process overdue-debt event", exception);
 		}
 	}
 }

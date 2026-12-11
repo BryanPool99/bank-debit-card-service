@@ -43,6 +43,7 @@ public class PurchaseResultConsumer {
 					.blockingGet();
 		} catch (Exception exception) {
 			log.error("Could not process purchase result event: {}", payload, exception);
+			throw new IllegalStateException("Could not process purchase result event", exception);
 		}
 	}
 }

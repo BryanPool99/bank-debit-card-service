@@ -2,7 +2,9 @@ package com.bank.debitcard.infrastructure.kafka;
 
 import com.bank.debitcard.application.port.out.DebitCardEventPublisherPort;
 import com.bank.debitcard.domain.CardMovement;
+import io.reactivex.rxjava3.core.Completable;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
@@ -36,10 +38,11 @@ public class KafkaDebitCardEventPublisher implements DebitCardEventPublisherPort
 	 * @param movement pending movement
 	 */
 	@Override
-	public void publishPurchase(CardMovement movement) {
+	public Completable publishPurchase(CardMovement movement) {
 		Objects.requireNonNull(movement.accountId(), "A linked account is required to publish a purchase");
-		kafkaTemplate.send(purchaseTopic, movement.cardId(), new CardPurchaseEvent(
+		CompletableFuture<?> send = kafkaTemplate.send(purchaseTopic, movement.cardId(), new CardPurchaseEvent(
 				movement.id(), movement.cardId(), movement.accountId(), movement.customerId(),
 				movement.amount(), movement.merchant(), movement.occurredAt()));
+		return Completable.fromFuture(send);
 	}
 }

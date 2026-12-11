@@ -51,6 +51,8 @@ class DebitCardServiceTest {
 		accountBalanceProjectionPort = org.mockito.Mockito.mock(AccountBalanceProjectionPort.class);
 		when(overdueDebtProjectionPort.isOverdue(anyString())).thenReturn(Single.just(false));
 		when(accountBalanceProjectionPort.findBalance(anyString())).thenReturn(Maybe.empty());
+		when(eventPublisherPort.publishPurchase(any(CardMovement.class)))
+				.thenReturn(Completable.complete());
 		service = new DebitCardService(persistencePort, eventPublisherPort,
 				overdueDebtProjectionPort, accountBalanceProjectionPort);
 	}
@@ -125,6 +127,20 @@ class DebitCardServiceTest {
 	}
 
 	/**
+	 * Rejects purchases until the service has received an account balance projection.
+	 */
+	@Test
+	void purchaseRejectsWhenBalanceProjectionIsMissing() {
+		when(persistencePort.findById("card-1")).thenReturn(Maybe.just(activeCard(new BigDecimal("100"))));
+
+		service.purchase("card-1", new BigDecimal("10.00"), "Market")
+				.test()
+				.assertError(DebitCardRuleViolationException.class);
+
+		verify(eventPublisherPort, never()).publishPurchase(any(CardMovement.class));
+	}
+
+	/**
 	 * Rejects purchases on cards that are not active.
 	 */
 	@Test
@@ -171,6 +187,29 @@ class DebitCardServiceTest {
 				.thenAnswer(invocation -> Single.just(invocation.getArgument(0)));
 
 		service.applyOverdueStatus("customer-1", "credit-1", "DETECTED", "past due")
+				.test()
+				.assertComplete()
+				.assertNoErrors();
+
+		verify(persistencePort).save(org.mockito.ArgumentMatchers.argThat(
+				saved -> saved.status() == DebitCardStatus.BLOCKED));
+	}
+
+	/**
+	 * Keeps cards blocked when another credit remains overdue.
+	 */
+	@Test
+	void applyOverdueClearedKeepsCardsBlockedForOtherOverdueCredit() {
+		DebitCard card = new DebitCard("card-1", "customer-1", "account-1",
+				"4000123456789012", "Ana", DebitCardStatus.BLOCKED, List.of());
+		when(overdueDebtProjectionPort.clearOverdue("customer-1", "credit-1"))
+				.thenReturn(Completable.complete());
+		when(overdueDebtProjectionPort.isOverdue("customer-1")).thenReturn(Single.just(true));
+		when(persistencePort.findByCustomer("customer-1")).thenReturn(Flowable.just(card));
+		when(persistencePort.save(any(DebitCard.class)))
+				.thenAnswer(invocation -> Single.just(invocation.getArgument(0)));
+
+		service.applyOverdueStatus("customer-1", "credit-1", "CLEARED", "paid")
 				.test()
 				.assertComplete()
 				.assertNoErrors();

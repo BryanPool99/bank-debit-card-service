@@ -46,6 +46,7 @@ public class BalanceUpdatedConsumer {
 					.blockingAwait();
 		} catch (Exception exception) {
 			log.error("Could not process balance-updated event: {}", payload, exception);
+			throw new IllegalStateException("Could not process balance-updated event", exception);
 		}
 	}
 }
